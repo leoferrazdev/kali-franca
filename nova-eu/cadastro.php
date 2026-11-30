@@ -39,41 +39,21 @@ if ($nome === '' || strlen($nome) > 400 || strlen($email) > 254
 }
 
 try {
-    $raiz = realpath($_SERVER['DOCUMENT_ROOT'] ?? '');
-    if ($raiz === false || dirname($raiz) === $raiz) {
-        throw new RuntimeException('Diretório privado indisponível');
-    }
-    $privado = dirname($raiz) . DIRECTORY_SEPARATOR . '.nova-eu-privado';
-    if (is_link($privado)) {
-        throw new RuntimeException('Diretório privado inválido');
-    }
-    umask(0077);
-    if (!is_dir($privado) && !@mkdir($privado, 0700) && !is_dir($privado)) {
-        throw new RuntimeException('Diretório privado indisponível');
-    }
-    $db = new PDO('sqlite:' . $privado . DIRECTORY_SEPARATOR . 'cadastros.sqlite3');
-    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $db->exec('PRAGMA busy_timeout = 5000');
-    $db->exec('CREATE TABLE IF NOT EXISTS cadastros (
-        nome TEXT NOT NULL,
-        email TEXT NOT NULL,
-        celular TEXT NOT NULL,
-        ja_fez INTEGER NOT NULL,
-        criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE (nome, email, celular, ja_fez)
-    )');
-    $inserir = $db->prepare('INSERT INTO cadastros (nome, email, celular, ja_fez)
-        VALUES (:nome, :email, :celular, :ja_fez)
-        ON CONFLICT (nome, email, celular, ja_fez) DO NOTHING');
-    $inserir->execute([
-        'nome' => $nome,
-        'email' => strtolower($email),
-        'celular' => '+55' . substr($digitos, -11),
-        'ja_fez' => (int) $jaFez,
+    $curl = curl_init('https://membros.kalifranca.com.br/api/nova-eu/cadastros');
+    curl_setopt_array($curl, [
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => $corpo,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Origin: https://kalifranca.com.br'],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_FOLLOWLOCATION => false,
     ]);
+    curl_exec($curl);
+    $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+    curl_close($curl);
+    responder($status === 204 ? 204 : 503);
 } catch (Throwable $erro) {
-    error_log('Nova Eu: falha ao registrar cadastro (' . get_class($erro) . ')');
+    error_log('Nova Eu: falha ao registrar cadastro no Supabase');
     responder(503);
 }
-
-responder(204);
