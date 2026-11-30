@@ -33,7 +33,7 @@ export function AuthShell({ children }: AuthShellProps) {
           {children}
         </section>
       </div>
-      <p className="auth-shell__footer">Kalì Franca <span aria-hidden="true">·</span> um espaço em construção consciente</p>
+      <p className="auth-shell__footer">Kalì Franca <span aria-hidden="true">·</span> sua área de conteúdos e práticas</p>
     </main>
   );
 }

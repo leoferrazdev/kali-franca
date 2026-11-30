@@ -21,6 +21,7 @@ export function AuthPanel({ mode }: AuthPanelProps) {
   const [password, setPassword] = useState('');
   const [notice, setNotice] = useState('');
   const [pending, setPending] = useState(false);
+  const destination = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('next') === '/membros/nova-eu/' ? '/membros/nova-eu/' : '/membros/';
   const isSignup = mode === 'signup';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -44,18 +45,18 @@ export function AuthPanel({ mode }: AuthPanelProps) {
         if (error) throw error;
 
         if (data.session) {
-          router.replace('/membros/');
+          router.replace(destination);
           router.refresh();
           return;
         }
 
-        setNotice('Cadastro iniciado. Verifique seu e-mail para ativar o acesso.');
+        setNotice('Verifique sua caixa de entrada e o spam. Confirme seu e-mail pelo link recebido para entrar na biblioteca.');
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
 
         if (error) throw error;
 
-        router.replace('/membros/');
+        router.replace(destination);
         router.refresh();
       }
     } catch (cause) {
@@ -71,23 +72,39 @@ export function AuthPanel({ mode }: AuthPanelProps) {
     }
   }
 
-  function handleRecovery() {
-    setNotice('A recuperação de acesso ainda está em preparação.');
+  async function handleRecovery() {
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setNotice('Preencha seu e-mail acima para receber o link de recuperação.');
+      return;
+    }
+    setPending(true);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/auth/callback?next=/redefinir-senha/`,
+      });
+      if (error) throw error;
+      setNotice('Se houver uma conta com esse e-mail, você receberá um link para criar uma nova senha. Confira também o spam.');
+    } catch {
+      setNotice('Não foi possível solicitar o link agora. Tente novamente em alguns instantes.');
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
     <div className="auth-panel">
       <div className="auth-panel__intro">
         <p className="eyebrow">{isSignup ? 'Primeiro passo' : 'Bem-vinda(o) de volta'}</p>
-        <h2>{isSignup ? 'Crie seu ponto de presença.' : 'Entre na sua jornada.'}</h2>
-        <p>{isSignup ? 'Deixe seu contato para acompanhar a abertura deste espaço.' : 'Seu espaço de conteúdos e práticas começa aqui.'}</p>
+        <h2>{isSignup ? 'Crie seu acesso.' : 'Entre na sua jornada.'}</h2>
+        <p>{isSignup ? 'Use o mesmo e-mail informado na compra e escolha sua senha.' : 'Seu espaço de conteúdos e práticas começa aqui.'}</p>
       </div>
 
       <form className="auth-form" onSubmit={handleSubmit}>
         {isSignup ? <FormField id="member-name" label="Como podemos chamar você?" placeholder="Seu nome" autoComplete="name" value={fullName} onChange={(event: ChangeEvent<HTMLInputElement>) => setFullName(event.target.value)} required /> : null}
         <FormField id="member-email" label="E-mail" type="email" placeholder="voce@exemplo.com" autoComplete="email" value={email} onChange={(event: ChangeEvent<HTMLInputElement>) => setEmail(event.target.value)} required />
         <FormField id="member-password" label="Senha" type="password" placeholder="Sua senha" autoComplete={isSignup ? 'new-password' : 'current-password'} value={password} onChange={(event: ChangeEvent<HTMLInputElement>) => setPassword(event.target.value)} required minLength={8} />
-        <PrimaryButton type="submit" disabled={pending}>{pending ? <LoadingState label={isSignup ? 'Solicitando acesso' : 'Entrando'} /> : (isSignup ? 'Solicitar acesso' : 'Acessar espaço')}</PrimaryButton>
+        <PrimaryButton type="submit" disabled={pending}>{pending ? <LoadingState label={isSignup ? 'Criando cadastro' : 'Entrando'} /> : (isSignup ? 'Criar meu acesso' : 'Acessar espaço')}</PrimaryButton>
       </form>
 
       {notice ? <InlineFeedback>{notice}</InlineFeedback> : null}
@@ -97,13 +114,13 @@ export function AuthPanel({ mode }: AuthPanelProps) {
           <p>Já possui acesso? <a href="/login/">Entrar</a></p>
         ) : (
           <>
-            <p>Primeiro acesso? <a href="/cadastro/">Criar cadastro</a></p>
-            <button className="text-link" type="button" onClick={handleRecovery}>Esqueci minha senha</button>
+            <p>Primeiro acesso? <a href={`/cadastro/?next=${encodeURIComponent(destination)}`}>Criar cadastro</a></p>
+            <button className="text-link" type="button" disabled={pending} onClick={handleRecovery}>Esqueci minha senha</button>
           </>
         )}
       </div>
 
-      <p className="auth-panel__disclaimer">Nenhum dado é enviado nesta prévia. A ativação da conta será comunicada quando a estrutura estiver pronta.</p>
+      <p className="auth-panel__disclaimer">Seus materiais ficam disponíveis após a confirmação do pagamento, vinculados ao e-mail usado na compra.</p>
     </div>
   );
 }

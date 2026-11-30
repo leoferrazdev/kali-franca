@@ -3,6 +3,8 @@ import { createSupabaseServerClient } from '../../../lib/supabase/server';
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
+  const next = requestUrl.searchParams.get('next');
+  const destination = next === '/redefinir-senha/' ? next : '/membros/';
   const code = requestUrl.searchParams.get('code');
 
   if (code) {
@@ -11,7 +13,7 @@ export async function GET(request: Request) {
       const { error } = await supabase.auth.exchangeCodeForSession(code);
 
       if (!error) {
-        return NextResponse.redirect(new URL('/membros/', requestUrl.origin));
+        return NextResponse.redirect(new URL(destination, requestUrl.origin));
       }
     } catch {
       // O estado de configuração é reportado na tela de acesso, sem expor detalhes internos.
