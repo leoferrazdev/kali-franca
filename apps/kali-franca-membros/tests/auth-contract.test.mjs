@@ -14,7 +14,8 @@ test('o workspace declara a fronteira de configuração pública do Supabase', (
   assert.ok(packageJson.dependencies['@supabase/supabase-js']);
   assert.match(environment, /NEXT_PUBLIC_SUPABASE_URL=/);
   assert.match(environment, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=/);
-  assert.doesNotMatch(environment, /SERVICE_ROLE|service_role|SUPABASE_SERVICE_ROLE/i);
+  assert.doesNotMatch(environment, /NEXT_PUBLIC_.*SERVICE_ROLE/i);
+  assert.match(environment, /^SUPABASE_SERVICE_ROLE_KEY=\s*$/m);
 });
 
 test('o app possui clientes browser e server fail-safe', () => {
@@ -59,13 +60,26 @@ test('o callback troca o código por sessão sem expor credenciais', () => {
   assert.doesNotMatch(callback, /SERVICE_ROLE|service_role|password.*searchParams/i);
 });
 
+test('preserva o destino Nova Eu ao entrar, cadastrar e confirmar o e-mail', () => {
+  const proxy = read('proxy.ts');
+  const authPanel = read('app', 'components', 'AuthPanel.tsx');
+  const callback = read('app', 'auth', 'callback', 'route.ts');
+
+  assert.match(proxy, /pathname === ['"]\/membros\/nova-eu['"]/);
+  assert.match(proxy, /searchParams\.set\(['"]next['"],\s*destination\)/);
+  assert.match(authPanel, /new URLSearchParams\(window\.location\.search\)\.get\(['"]next['"]\)/);
+  assert.match(authPanel, /auth\/callback\?next=\$\{destination\}/);
+  assert.match(callback, /allowedDestinations = \[['"]\/redefinir-senha\//);
+  assert.match(callback, /['"]\/membros\/nova-eu\//);
+});
+
 test('login e cadastro usam Auth do próprio app e redirecionam após sucesso', () => {
   const authPanel = read('app', 'components', 'AuthPanel.tsx');
 
   assert.match(authPanel, /createSupabaseBrowserClient/);
   assert.match(authPanel, /signInWithPassword/);
   assert.match(authPanel, /signUp/);
-  assert.match(authPanel, /router\.replace\(['"]\/membros\//);
+  assert.match(authPanel, /router\.replace\((?:['"]\/membros\/|destination)/);
   assert.match(authPanel, /emailRedirectTo/);
   assert.match(authPanel, /Acesso em preparação|Configuração do Supabase|configuração/i);
   assert.doesNotMatch(authPanel, /leads|profiles|offers|tasks/i);

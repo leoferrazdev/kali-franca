@@ -21,7 +21,10 @@ export function AuthPanel({ mode }: AuthPanelProps) {
   const [password, setPassword] = useState('');
   const [notice, setNotice] = useState('');
   const [pending, setPending] = useState(false);
-  const destination = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('next') === '/membros/nova-eu/' ? '/membros/nova-eu/' : '/membros/';
+  const requestedDestination = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('next') : null;
+  const destination = requestedDestination === '/membros/nova-eu/' || requestedDestination === '/membros/nova-eu'
+    ? '/membros/nova-eu/'
+    : '/membros/';
   const isSignup = mode === 'signup';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -38,7 +41,7 @@ export function AuthPanel({ mode }: AuthPanelProps) {
           password,
           options: {
             data: { full_name: fullName.trim() },
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${destination}`,
           },
         });
 

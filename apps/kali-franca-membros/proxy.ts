@@ -29,7 +29,10 @@ export async function proxy(request: NextRequest) {
   const isAuthRoute = pathname === '/' || pathname === '/login' || pathname === '/cadastro';
 
   if (isMemberRoute && !user) {
-    return NextResponse.redirect(new URL('/login/', request.url));
+    const destination = pathname === '/membros/nova-eu' ? '/membros/nova-eu/' : '/membros/';
+    const loginUrl = new URL('/login/', request.url);
+    loginUrl.searchParams.set('next', destination);
+    return NextResponse.redirect(loginUrl);
   }
 
   if (isAuthRoute && user) {

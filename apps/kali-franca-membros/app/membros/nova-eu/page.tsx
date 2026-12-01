@@ -27,7 +27,11 @@ export default async function NovaEuLibrary() {
 
   const { data, error } = await supabase.from('nova_eu_orders').select('product_slug');
   const slugs = [...new Set(data?.map(order => order.product_slug) ?? [])];
-  const tracks = await Promise.all(slugs.map(async slug => {
+  const [completo, tracks] = await Promise.all([
+    slugs.includes('completo')
+      ? supabase.storage.from('nova-eu').createSignedUrl('completo/diario.pdf', 3600)
+      : null,
+    Promise.all(slugs.filter(slug => slug !== 'completo').map(async slug => {
     const title = titles[slug as keyof typeof titles];
     if (!title) return null;
     const assets = await Promise.all(files.map(async ([file, label]) => {
@@ -35,7 +39,8 @@ export default async function NovaEuLibrary() {
       return data?.signedUrl ? { label, url: data.signedUrl } : null;
     }));
     return { slug, title, assets };
-  }));
+    })),
+  ]);
 
   return (
     <MemberShell memberEmail={user.email} activePath="nova-eu">
@@ -57,6 +62,16 @@ export default async function NovaEuLibrary() {
           <p className="nova-eu-welcome__pending">A mensagem de boas-vindas estará disponível aqui.</p>
         )}
       </section>
+      {completo && (
+        <section className="nova-eu-journey" aria-labelledby="nova-eu-completo">
+          <h2 id="nova-eu-completo">Diário Nova Eu Completo</h2>
+          {completo.data?.signedUrl ? (
+            <a className="nova-eu-action" href={completo.data.signedUrl} target="_blank" rel="noreferrer">
+              Abrir o Diário Nova Eu Completo em PDF
+            </a>
+          ) : <p>O PDF está temporariamente indisponível.</p>}
+        </section>
+      )}
       {tracks.length > 1 && (
         <nav className="nova-eu-tracks" aria-label="Suas trilhas">
           {tracks.map(track => track && <a key={track.slug} href={`#nova-eu-${track.slug}`}>{track.title}</a>)}
